@@ -164,11 +164,15 @@ def calcHitpos(readpos, txts):
         return hitpos
 
 
-def check_feq(discordant_read, feq_class):
-    for ds_read, count in feq_class.items():
-        if ds_read.ref_txts == discordant_read.ref_txts and ds_read.mate_txts == discordant_read.mate_txts:
-            return ds_read, True
-    return discordant_read, False
+def add_feq(discordant_read):
+    # Count the read pair in its fusion equivalence class, keyed on the transcript pair.
+    # The first read pair of a class is kept as its representative in feq_class.
+    key = (discordant_read.ref_txts, discordant_read.mate_txts)
+    if key in feq_lookup:
+        feq_class[feq_lookup[key]] += 1
+    else:
+        feq_lookup[key] = discordant_read
+        feq_class[discordant_read] = 1
 
 
 class discordantReads(object):
@@ -202,6 +206,7 @@ samfile = pysam.AlignmentFile(args.bam, "rb", threads=8)
 reads = set()
 read_ftx = dict()
 feq_class = dict()
+feq_lookup = dict()
 split_reads = set()
 
 with open(args.gtf, 'r') as jsonfile:
@@ -314,11 +319,7 @@ for read in samfile.fetch():
     # In bam file, discordant reads are denoted in two lines, ref read and mate read
     if read.mapping_quality >= mapq:
         if read.query_name in read_ftx:
-            feq_dsread, feq_check = check_feq(read_ftx[read.query_name], feq_class)
-            if feq_check:
-                feq_class[feq_dsread] += 1
-            else:
-                feq_class[read_ftx[read.query_name]] = 1
+            add_feq(read_ftx[read.query_name])
             continue
 
     # Using flag value we can extract discordant reads
@@ -334,11 +335,7 @@ for read in samfile.fetch():
 
             if read.query_name in reads:
                 # if reads[read.query_name][0].mapping_quality >= 30:
-                feq_dsread, feq_check = check_feq(read_ftx[read.query_name], feq_class)
-                if feq_check:
-                    feq_class[feq_dsread] += 1
-                else:
-                    feq_class[read_ftx[read.query_name]] = 1
+                add_feq(read_ftx[read.query_name])
 
     reads.add(read.query_name)
 
