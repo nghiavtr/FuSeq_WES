@@ -337,7 +337,10 @@ for read in samfile.fetch():
                 # if reads[read.query_name][0].mapping_quality >= 30:
                 add_feq(read_ftx[read.query_name])
 
-    reads.add(read.query_name)
+    # Names are only looked up for reads that are not in a proper pair, and both mates of a pair share
+    # the proper-pair flag, so names of proper-pair reads are not stored.
+    if not read.flag & 2:
+        reads.add(read.query_name)
 
 # Extracting fusion eq class
 mr_feq.write('\t'.join(['Transcript', 'Count', 'Read', 'Feq\n']))
